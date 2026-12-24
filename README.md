@@ -18,6 +18,8 @@ npm test        # unit tests
 npm run build   # type check and production build in dist/
 ```
 
+Every push to `main` publishes the page to GitHub Pages.
+
 ## How it is built
 
 Path tracing comes from [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer), on top of [three.js](https://threejs.org). Its WebGPU version is marked "not yet stable", so all dependency versions are exact. Upgrade them on purpose, and compare the images afterwards.
