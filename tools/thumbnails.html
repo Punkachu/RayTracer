@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Draws the library pictures in src/thumbnails. Run `npm run dev`, open /tools/thumbnails.html and save each image. -->
+<meta charset="utf-8" />
+<title>Library pictures</title>
+<body>
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+    import { shape, SHAPE_IDS } from '/src/library.ts';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setSize(320, 240);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const scene = new THREE.Scene();
+    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
+    scene.environmentIntensity = 0.35;
+    const lamp = new THREE.DirectionalLight(0xffe2b8, 3);
+    lamp.position.set(-2, 4, 3);
+    scene.add(lamp);
+    const camera = new THREE.PerspectiveCamera(28, 4 / 3, 0.1, 20);
+
+    for (const id of SHAPE_IDS) {
+      const { geometry, radius, height } = shape(id);
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xd8d0c4, roughness: 0.8 }));
+      mesh.rotation.y = id === 'cube' ? 0.6 : 0.2;
+      scene.add(mesh);
+      const reach = Math.max(radius * 1.15, height / 2);
+      camera.position.set(0, height / 2 + reach * 1.6, reach * 5.4);
+      camera.lookAt(0, height / 2, 0);
+      renderer.render(scene, camera);
+      const image = new Image();
+      image.id = id;
+      image.src = renderer.domElement.toDataURL('image/webp', 0.85);
+      image.style.background = '#211c18';
+      document.body.append(image);
+      scene.remove(mesh);
+    }
+    document.body.dataset.done = '';
+  </script>
+</body>
