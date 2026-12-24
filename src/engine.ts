@@ -1,16 +1,22 @@
-import { ACESFilmicToneMapping, HemisphereLight, WebGPURenderer } from 'three/webgpu';
+import { ACESFilmicToneMapping, WebGPURenderer } from 'three/webgpu';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PhysicalCamera } from 'three-gpu-pathtracer';
 import { LEVELS, type Level } from './levels';
+import { createPreview } from './preview';
 import { createTestScene } from './scene';
 
 // Fixed, so timings from different devices can be compared.
 const WIDTH = 1280;
 const HEIGHT = 720;
 
+// A scroll has no release, so tracing waits for this pause after the last movement.
+const SETTLE_MS = 250;
+
 export interface Status {
-  mode: 'starting' | 'tracing' | 'preview' | 'failed';
+  mode: 'starting' | 'previewing' | 'tracing' | 'preview' | 'failed';
   stage: 'loading' | 'building' | 'compiling' | 'rendering' | 'denoising' | 'finished';
+  /** The view is being rotated or zoomed, so tracing waits. */
+  moving: boolean;
   /** Why there is no ray tracing, or why it stopped. */
   notice: string | null;
   samples: number;
@@ -22,6 +28,7 @@ export interface Status {
 export const INITIAL_STATUS: Status = {
   mode: 'starting',
   stage: 'loading',
+  moving: false,
   notice: null,
   samples: 0,
   firstImageMs: null,
@@ -54,23 +61,19 @@ function createView(canvas: HTMLCanvasElement) {
   controls.enablePan = false;
   controls.minDistance = 3;
   controls.maxDistance = 9;
+  controls.maxPolarAngle = Math.PI / 2; // stay above the floor
   controls.update();
   return { camera, controls };
 }
 
 /** Ordinary rendering for browsers that cannot trace rays. */
 async function startPreview(canvas: HTMLCanvasElement, report: Report) {
-  const [{ RectAreaLightNode }, { RectAreaLightTexturesLib }] = await Promise.all([
-    import('three/webgpu'),
-    import('three/examples/jsm/lights/RectAreaLightTexturesLib.js'),
-  ]);
-  RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());
   const { scene, applyMaterials } = createTestScene();
-  scene.add(new HemisphereLight(0xffffff, 0x8a8078, 1.2)); // stands in for bounced light
   applyMaterials('basic'); // chrome and glass need traced rays to look right
   const renderer = await createRenderer(canvas, true);
   const { camera, controls } = createView(canvas);
-  const draw = () => renderer.render(scene, camera);
+  const preview = createPreview(renderer, scene);
+  const draw = () => preview(camera);
   controls.addEventListener('change', draw);
   draw();
   report({
@@ -104,19 +107,30 @@ async function startPathTracer(
   // The first run counts from navigation, so it includes the download.
   let startedAt = 0;
   let hasFirstImage = false;
+  // Moving shows the preview. Rays are traced again once the view is released and still.
+  let moving = false;
+  let needsPreview = false;
+  let held = false;
+  let settle = 0;
+  let hasScene = false;
+  // Until the first traced image, the canvas keeps what it shows.
+  pathTracer.renderToCanvas = false;
 
   const restart = () => {
     startedAt = performance.now();
     hasFirstImage = false;
+    pathTracer.renderToCanvas = false;
     report({ samples: 0, firstImageMs: null, finishedMs: null, stage: 'rendering' });
   };
 
   pathTracer.addEventListener('progress', ({ stage, samples }) => {
+    if (moving) return; // a late reading of the image from before the move
     const change: Partial<Status> = { stage };
     if (samples) {
       change.samples = Math.floor(samples.avg);
       if (!hasFirstImage && samples.min >= 1) {
         hasFirstImage = true;
+        pathTracer.renderToCanvas = true;
         change.firstImageMs = performance.now() - startedAt;
       }
     }
@@ -140,15 +154,47 @@ async function startPathTracer(
   };
 
   applyLevel(initialLevel);
-  await pathTracer.setScene(scene, camera);
-
-  controls.addEventListener('change', () => {
+  const preview = createPreview(renderer, scene);
+  preview(camera);
+  report({ mode: 'previewing' });
+  const aim = () => {
     focusOnGlass();
     pathTracer.updateCamera();
     restart();
+  };
+  const waitForStill = () => {
+    clearTimeout(settle);
+    if (held || !moving) return;
+    settle = window.setTimeout(() => {
+      moving = false;
+      report({ moving: false });
+      if (hasScene) aim();
+    }, SETTLE_MS);
+  };
+  controls.addEventListener('start', () => {
+    held = true;
+    clearTimeout(settle);
+  });
+  controls.addEventListener('change', () => {
+    needsPreview = true;
+    if (!moving) report({ moving: true, samples: 0, firstImageMs: null, finishedMs: null });
+    moving = true;
+  });
+  controls.addEventListener('end', () => {
+    held = false;
+    waitForStill();
   });
 
-  renderer.setAnimationLoop(() => pathTracer.renderSample());
+  renderer.setAnimationLoop(() => {
+    if (needsPreview) preview(camera);
+    else if (hasScene && !moving) pathTracer.renderSample();
+    needsPreview = false;
+  });
+
+  const builtFrom = camera.position.clone();
+  await pathTracer.setScene(scene, camera);
+  hasScene = true;
+  if (!moving && !builtFrom.equals(camera.position)) aim();
   report({ mode: 'tracing' });
 
   return (level) => {

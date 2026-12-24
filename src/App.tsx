@@ -2,6 +2,7 @@ import { MotionConfig } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { FlipFadeText } from './components/flip-fade-text';
 import { LineHoverLink } from './components/line-hover-link';
+import { RenderToast } from './components/render-toast';
 import { SpotlightNavbar } from './components/spotlight-navbar';
 import { INITIAL_LEVEL, INITIAL_STATUS, startEngine, type SelectLevel, type Status } from './engine';
 import { LEVELS } from './levels';
@@ -22,19 +23,18 @@ export function App() {
   const selectLevel = useRef<SelectLevel | null>(null);
   const [status, setStatus] = useState(INITIAL_STATUS);
   const [level, setLevel] = useState(INITIAL_LEVEL);
-  const [hasImage, setHasImage] = useState(false);
 
   useEffect(() => {
-    const start = startEngine(canvas.current!, (change) => {
-      setStatus((current) => ({ ...current, ...change }));
-      if (change.firstImageMs || change.mode === 'preview') setHasImage(true);
-    });
+    const start = startEngine(canvas.current!, (change) => setStatus((current) => ({ ...current, ...change })));
     void start.then((select) => {
       selectLevel.current = select;
     });
   }, []);
 
   const tracing = status.mode === 'tracing';
+  const showsRays = status.mode !== 'preview' && status.mode !== 'failed';
+  const progress = Math.min(1, status.samples / level.maxSamples);
+  const finished = status.stage === 'finished' && !status.moving;
   const facts = [
     ['First image', seconds(status.firstImageMs)],
     ['Finished', seconds(status.finishedMs)],
@@ -57,10 +57,18 @@ export function App() {
             aria-label="A room with a rock, a chrome sphere and a glass gem"
             className="absolute inset-0 size-full cursor-grab object-cover object-[47%_65%] active:cursor-grabbing"
           />
-          {!hasImage && status.mode !== 'failed' && (
-            <p className="absolute inset-0 grid place-items-center text-lg text-muted" role="status">
-              {STAGES[status.stage]}
-            </p>
+          {showsRays && (
+            <RenderToast
+              done={finished}
+              message={
+                status.moving
+                  ? 'Tracing starts when you stop'
+                  : finished
+                    ? `Finished in ${seconds(status.finishedMs)}`
+                    : STAGES[status.stage]
+              }
+              progress={!status.moving && status.stage === 'rendering' ? `${Math.floor(progress * 100)}%` : undefined}
+            />
           )}
         </div>
 
@@ -68,7 +76,7 @@ export function App() {
         <div className="h-0.5 bg-line" aria-hidden>
           <div
             className="h-full origin-left bg-lamp transition-transform duration-300 ease-linear"
-            style={{ transform: `scaleX(${tracing ? Math.min(1, status.samples / level.maxSamples) : 0})` }}
+            style={{ transform: `scaleX(${tracing ? progress : 0})` }}
           />
         </div>
 
@@ -81,7 +89,7 @@ export function App() {
               {status.notice}
             </p>
           )}
-          {status.mode !== 'preview' && status.mode !== 'failed' && (
+          {showsRays && (
             <>
               <div className="lg:row-span-2">
                 <h2 className="text-5xl font-bold tracking-tight sm:text-6xl lg:text-7xl">
