@@ -1,10 +1,11 @@
 import {
-  BoxGeometry,
+  Color,
   DataTexture,
   IcosahedronGeometry,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
   RectAreaLight,
   Scene,
   SphereGeometry,
@@ -15,6 +16,8 @@ import {
 } from 'three/webgpu';
 import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js';
 import type { LevelId } from './levels';
+
+export const LAMP = { color: 0xfff1dc, intensity: 14, size: 2, position: new Vector3(0, 3.98, 0) };
 
 const noise = new ImprovedNoise();
 
@@ -72,6 +75,7 @@ const matte = (color: number) => new MeshStandardMaterial({ color, roughness: 1 
 
 export function createTestScene() {
   const scene = new Scene();
+  scene.background = new Color(0x3a332c);
 
   const add = (geometry: BufferGeometry, material: Material, x: number, y: number, z: number) => {
     const mesh = new Mesh(geometry, material);
@@ -81,19 +85,23 @@ export function createTestScene() {
   };
 
   const white = matte(0xd8d4cc);
-  add(new BoxGeometry(6, 0.1, 6), white, 0, -0.05, 0);
-  add(new BoxGeometry(6, 0.1, 6), white, 0, 4.05, 0);
-  add(new BoxGeometry(6, 4, 0.1), white, 0, 2, -3.05);
-  add(new BoxGeometry(0.1, 4, 6), matte(0xb8322a), -3.05, 2, 0);
-  add(new BoxGeometry(0.1, 4, 6), matte(0x2f7d4a), 3.05, 2, 0);
+  const square = new PlaneGeometry(6, 6);
+  const wall = new PlaneGeometry(6, 4);
+  // Planes only show their inner face, so a wall never hides the room from a camera behind it.
+  add(square, white, 0, 0, 0).rotation.x = -Math.PI / 2;
+  add(square, white, 0, 4, 0).rotation.x = Math.PI / 2;
+  add(wall, white, 0, 2, -3);
+  add(wall, matte(0xb8322a), -3, 2, 0).rotation.y = Math.PI / 2;
+  add(wall, matte(0x2f7d4a), 3, 2, 0).rotation.y = -Math.PI / 2;
 
-  const light = new RectAreaLight(0xfff1dc, 14, 2, 2);
-  light.position.set(0, 3.98, 0);
+  const light = new RectAreaLight(LAMP.color, LAMP.intensity, LAMP.size, LAMP.size);
+  light.position.copy(LAMP.position);
   light.lookAt(0, 0, 0);
   scene.add(light);
 
   const rock = add(rockGeometry(0.85), matte(0x857868), -1.7, 0.6, -0.9);
   const chrome = add(new SphereGeometry(0.85, 128, 64), matte(0xa9adb3), 0.35, 0.85, -1.2);
+  chrome.name = 'chrome';
   const glass = add(new IcosahedronGeometry(0.62, 0), matte(0x9cc4d4), 1.1, 0.5, 0.75);
 
   const rockTextured = new MeshStandardMaterial({ map: rockTexture(), roughness: 0.95 });

@@ -27,6 +27,7 @@ Path tracing comes from [three-gpu-pathtracer](https://github.com/gkjohnson/thre
 - `src/levels.ts`: the settings for each level
 - `src/scene.ts`: the test scene and its materials
 - `src/engine.ts`: WebGPU check, rendering and timings
+- `src/preview.ts`: the instant view shown while the scene is moved or cannot be traced
 - `src/App.tsx`: the page, built with React and Tailwind
 - `src/components/`: interface parts adapted from VengeanceUI (MIT, see `THIRD_PARTY_LICENSES.md`)
 - `docs/benchmarks.md`: device results and the go or no-go decision
