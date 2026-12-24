@@ -1,36 +1,17 @@
-:root {
-  color-scheme: dark;
-  font: 16px/1.5 system-ui, sans-serif;
-  background: #16181c;
-  color: #e8e6e1;
+@import '@fontsource-variable/bricolage-grotesque';
+@import 'tailwindcss';
+
+/* The surround is dark and nearly neutral so it does not tint how the render is seen.
+   The one accent is the colour of the lamp in the scene. */
+@theme {
+  --font-sans: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --color-ground: #14110f;
+  --color-raised: #211c18;
+  --color-line: #4a4038;
+  --color-ink: #f3ece1;
+  --color-muted: #b9ae9f;
+  --color-lamp: #ffd9a0;
 }
-[hidden] { display: none !important; }
-body { margin: 0; }
-main { max-width: 1280px; margin: 0 auto; padding: 1rem; }
-h1 { font-size: 1.4rem; margin: 0 0 0.75rem; }
-canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
-  background: #000;
-  touch-action: none;
-}
-#levels { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-button {
-  font: inherit;
-  min-height: 44px;
-  padding: 0 1rem;
-  color: inherit;
-  background: #2a2e35;
-  border: 1px solid #757c88;
-  border-radius: 4px;
-  cursor: pointer;
-}
-button[aria-pressed="true"] { background: #f2c14e; border-color: #f2c14e; color: #16181c; }
-button:focus-visible, a:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
-#notice { padding: 0.75rem 1rem; border: 1px solid #f2c14e; }
-dl { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
-dt { font-size: 0.875rem; color: #b3b8c2; }
-dd { margin: 0; font-variant-numeric: tabular-nums; }
-a { color: #8ec5ff; }
+
+:root { color-scheme: dark; }
+body { background: var(--color-ground); color: var(--color-ink); }

@@ -3,30 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ray Tracer: one scene, three levels of realism</title>
+    <meta name="description" content="A browser ray tracer that shows one scene at three levels of realism." />
+    <meta name="theme-color" content="#14110f" />
+    <title>RayTracer: one scene, three levels of realism</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <main>
-      <h1>One scene, three levels of realism</h1>
-      <div id="levels" role="group" aria-label="Realism level"></div>
-      <p id="description"></p>
-      <canvas id="view" aria-label="Rendered room with a rock, a chrome sphere and a glass gem. Drag to look around."></canvas>
-      <p id="notice" role="status" hidden></p>
-      <dl id="stats" hidden>
-        <div><dt>Status</dt><dd id="stage">Starting</dd></div>
-        <div><dt>First image</dt><dd id="first">–</dd></div>
-        <div><dt>Finished</dt><dd id="finished">–</dd></div>
-        <div><dt>Samples per pixel</dt><dd id="samples">–</dd></div>
-        <div><dt>Graphics</dt><dd id="gpu">–</dd></div>
-      </dl>
-      <footer>
-        Path tracing by
-        <a href="https://github.com/gkjohnson/three-gpu-pathtracer">three-gpu-pathtracer</a>, on
-        <a href="https://threejs.org">three.js</a>.
-      </footer>
-    </main>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

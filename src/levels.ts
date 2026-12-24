@@ -16,7 +16,7 @@ export interface Level {
 export const LEVELS: readonly Level[] = [
   {
     id: 'basic',
-    name: '1. Basic',
+    name: 'Basic',
     description: 'Direct light only. Rock, chrome and glass are flat matte colours.',
     maxBounces: 1,
     maxSamples: 64,
@@ -24,7 +24,7 @@ export const LEVELS: readonly Level[] = [
   },
   {
     id: 'realistic',
-    name: '2. Realistic',
+    name: 'Realistic',
     description: 'Light bounces between objects. Rock gains its texture and chrome reflects the room.',
     maxBounces: 5,
     maxSamples: 256,
@@ -32,7 +32,7 @@ export const LEVELS: readonly Level[] = [
   },
   {
     id: 'physical',
-    name: '3. Physical',
+    name: 'Physical',
     description: 'More bounces. Glass bends and splits light, and the lens blurs what is out of focus.',
     maxBounces: 15,
     maxSamples: 1024,
