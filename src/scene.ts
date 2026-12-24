@@ -1,7 +1,12 @@
 import {
+  CircleGeometry,
   Color,
   DataTexture,
+  DataUtils,
+  EquirectangularReflectionMapping,
+  HalfFloatType,
   IcosahedronGeometry,
+  LinearFilter,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -71,11 +76,35 @@ function rockTexture(): DataTexture {
   return texture;
 }
 
+// The studio around the room: a soft glow that is brightest overhead.
+export const HORIZON = new Color(0.21, 0.19, 0.17);
+const OVERHEAD = 2.75; // times the horizon
+// The share of light the floor reflects that makes it exactly as bright as the horizon, so no edge shows.
+const FLOOR_REFLECTANCE = 1 / (1 + (OVERHEAD - 1) * (2 / 3));
+
+function studioGlow(): DataTexture {
+  const width = 16;
+  const height = 128;
+  const data = new Uint16Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const up = Math.max(0, Math.sin(((y + 0.5) / height - 0.5) * Math.PI));
+    const glow = 1 + (OVERHEAD - 1) * up;
+    const pixel = [HORIZON.r * glow, HORIZON.g * glow, HORIZON.b * glow, 1].map((v) => DataUtils.toHalfFloat(v));
+    for (let x = 0; x < width; x++) data.set(pixel, (y * width + x) * 4);
+  }
+  const texture = new DataTexture(data, width, height);
+  texture.type = HalfFloatType;
+  texture.mapping = EquirectangularReflectionMapping;
+  texture.minFilter = texture.magFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 const matte = (color: number) => new MeshStandardMaterial({ color, roughness: 1 });
 
 export function createTestScene() {
   const scene = new Scene();
-  scene.background = new Color(0x3a332c);
+  scene.background = scene.environment = studioGlow();
 
   const add = (geometry: BufferGeometry, material: Material, x: number, y: number, z: number) => {
     const mesh = new Mesh(geometry, material);
@@ -85,6 +114,12 @@ export function createTestScene() {
   };
 
   const white = matte(0xd8d4cc);
+  const studioFloor = matte(0xffffff);
+  studioFloor.color.setScalar(FLOOR_REFLECTANCE);
+  const ground = add(new CircleGeometry(60, 64), studioFloor, 0, -0.02, 0);
+  ground.rotation.x = -Math.PI / 2;
+  ground.name = 'studio floor';
+
   const square = new PlaneGeometry(6, 6);
   const wall = new PlaneGeometry(6, 4);
   // Planes only show their inner face, so a wall never hides the room from a camera behind it.
