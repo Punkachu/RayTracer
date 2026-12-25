@@ -2,7 +2,7 @@
 
 Build a scene in the browser and see it ray traced at three levels of realism.
 
-Pick objects from a library, arrange them, and choose their material, colour and light. The scene is saved in your browser. There are no accounts or file uploads yet.
+Pick objects from a library, arrange them, and choose their material, colour and light. Set the picture size and the lens blur, then download the picture as a PNG. The scene is saved in your browser. There are no accounts or file uploads yet.
 
 ## Run it
 
@@ -29,6 +29,8 @@ Path tracing comes from [three-gpu-pathtracer](https://github.com/gkjohnson/thre
 - `src/library.ts`: the shapes in the library
 - `src/stage.ts`: turns a project into a 3D scene, with materials for each level
 - `src/engine.ts`: WebGPU check, rendering, timings, selecting and dragging
+- `src/picture.ts`: picture sizes and the download
+- `src/denoiser/`: the model that removes the last noise from a finished picture
 - `src/preview.ts`: the instant view shown while the scene is moved or cannot be traced
 - `src/App.tsx`: the page, built with React and Tailwind
 - `src/use-project.ts`: undo, redo and saving in the browser

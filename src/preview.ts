@@ -53,7 +53,7 @@ export function createPreview(renderer: WebGPURenderer, stage: Stage) {
     /** Takes the picture of the room that chrome reflects. */
     reflect() {
       dress(() => {
-        const position = stage.centerOf('chrome') ?? new Vector3(0, 1.5, 0);
+        const position = stage.centerOf(({ material }) => material === 'chrome') ?? new Vector3(0, 1.5, 0);
         const next = generator.fromScene(scene, 0, 0.1, 20, { position });
         room?.dispose();
         room = next;

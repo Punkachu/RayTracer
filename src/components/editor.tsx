@@ -17,8 +17,8 @@ import {
 } from '../project';
 import type { useProject } from '../use-project';
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lamp';
-const BUTTON = `min-h-11 cursor-pointer rounded-lg border border-line bg-raised px-4 font-medium transition-colors hover:border-muted disabled:cursor-default disabled:border-line disabled:text-muted/60 ${FOCUS}`;
+export const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lamp';
+export const BUTTON = `min-h-11 cursor-pointer rounded-lg border border-line bg-raised px-4 font-medium transition-colors hover:border-muted disabled:cursor-default disabled:border-line disabled:text-muted/60 ${FOCUS}`;
 
 const thumbnails = import.meta.glob<string>('../thumbnails/*.webp', { eager: true, import: 'default', query: '?url' });
 
@@ -32,7 +32,7 @@ export function itemNames(items: readonly Item[]): string[] {
   });
 }
 
-function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+export function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} className="grid gap-3 border-t border-line px-4 py-5 sm:px-6">
       <div className="flex items-baseline justify-between gap-4">
@@ -55,7 +55,7 @@ interface SliderProps {
   onDone: () => void;
 }
 
-function Slider({ name, value, min, max, step, format, onChange, onDone }: SliderProps) {
+export function Slider({ name, value, min, max, step, format, onChange, onDone }: SliderProps) {
   return (
     <label className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-3">
       <span>{name}</span>
@@ -92,7 +92,7 @@ function ColorField({ value, onChange, onDone }: { value: string; onChange: (val
 }
 
 const metres = (value: number) => `${value.toFixed(1)} m`;
-const percent = (value: number) => `${Math.round(value * 100)}%`;
+export const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 interface Props extends Pick<ReturnType<typeof useProject>, 'project' | 'edit' | 'endGesture'> {
   selected: string | null;
