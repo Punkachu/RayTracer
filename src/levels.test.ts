@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
-import { MeshStandardMaterial, type Mesh } from 'three/webgpu';
+import type { MeshPhysicalMaterial } from 'three/webgpu';
 import { LEVELS } from './levels';
-import { createTestScene } from './scene';
+import { DEFAULT_PROJECT } from './project';
+import { createStage } from './stage';
 
 test('each level does strictly more work than the one before', () => {
   for (let i = 1; i < LEVELS.length; i++) {
@@ -11,12 +12,10 @@ test('each level does strictly more work than the one before', () => {
 });
 
 test('chrome appears from level 2 and see-through glass only at level 3', () => {
-  const { scene, applyMaterials } = createTestScene();
+  const stage = createStage();
   const seen = LEVELS.map(({ id }) => {
-    applyMaterials(id);
-    const materials = scene.children
-      .filter((child): child is Mesh => 'isMesh' in child)
-      .map((mesh) => mesh.material as MeshStandardMaterial & { transmission?: number });
+    stage.apply(DEFAULT_PROJECT, id);
+    const materials = stage.meshes().map((mesh) => mesh.material as MeshPhysicalMaterial);
     return {
       chrome: materials.some((m) => m.metalness === 1),
       glass: materials.some((m) => (m.transmission ?? 0) > 0),

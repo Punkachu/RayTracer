@@ -79,8 +79,8 @@ These targets are proposals to confirm, not measured baselines.
 
 | # | Milestone | Outcome | Status | Plan |
 | --- | --- | --- | --- | --- |
-| 1 | Rendering proven | A visitor opens a link and sees one fixed scene at all three levels on their own device | in-progress | `.claude/plans/ray-tracer.plan.md` |
-| 2 | Scene builder | A visitor builds a scene from library objects, and it survives a page refresh | pending | — |
+| 1 | Rendering proven | A visitor opens a link and sees one fixed scene at all three levels on their own device | done: Ju judged the speed fast enough on 24 December 2026 | `.claude/plans/ray-tracer.plan.md` |
+| 2 | Scene builder | A visitor builds a scene from library objects, and it survives a page refresh | in-progress | `.claude/plans/scene-builder.plan.md` |
 | 3 | Accounts and projects | A user signs in and reopens projects from any computer | pending | — |
 | 4 | Own files | A user uploads a 3D file and places it in a scene | pending, confirmed as the last step | — |
 
@@ -101,4 +101,4 @@ Milestone 1 is a gate. If it misses its targets, the levels or supported devices
 | Library models have unclear licences | Medium | Medium | Record source and licence for every model |
 | Uploads bring huge, broken or illegal files | High if uploads ship | High | Keep them out of the MVP; set limits and a removal process first |
 
-*Status: requirements updated with Ju’s answers on 24 December 2026. Milestone 1 is in progress.*
+*Status: requirements updated with Ju’s answers on 24 December 2026. Milestone 1 is done and milestone 2 is in progress.*
