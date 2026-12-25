@@ -1,6 +1,6 @@
 # Benchmarks
 
-The page always renders at 1280 × 720, so results from different devices can be compared.
+Results can only be compared at the same picture size. Until 2026-12-25 every picture was 1280 × 720 with 1024 samples in Physical and 256 in Realistic. Now computers start at Sharp (2560 × 1440) with 256 and 128 samples, followed by noise removal.
 
 How to measure:
 

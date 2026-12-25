@@ -32,6 +32,7 @@ export function App() {
   const [status, setStatus] = useState(INITIAL_STATUS);
   const [level, setLevel] = useState(INITIAL_LEVEL);
   const [size, setSize] = useState(loadSize);
+  const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const history = useProject();
   const { project, edit, undo, redo } = history;
@@ -74,8 +75,10 @@ export function App() {
   const progress = Math.min(1, status.samples / level.maxSamples);
   const finished = status.stage === 'finished' && !status.moving;
   const savePicture = async () => {
+    setSaving(true);
     const picture = await engine?.capture();
     const { width, height } = PICTURE_SIZES[size];
+    setSaving(false);
     if (picture) download(picture, `raytracer-${level.id}-${width}x${height}.png`);
   };
   const facts = [
@@ -145,8 +148,8 @@ export function App() {
                     <FlipFadeText text={level.name} />
                   </p>
                   <p className="mt-2 min-h-[3lh] max-w-[52ch] text-pretty text-muted sm:min-h-[2lh]">{level.description}</p>
-                  <button type="button" className={`${BUTTON} mt-4`} disabled={!finished} onClick={savePicture}>
-                    Download picture
+                  <button type="button" className={`${BUTTON} mt-4`} disabled={!finished || saving} onClick={savePicture}>
+                    {saving ? 'Saving picture' : 'Download picture'}
                   </button>
                 </div>
                 <div className="max-xl:order-first">

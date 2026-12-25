@@ -338,7 +338,8 @@ export async function startEngine(options: Options): Promise<Engine | null> {
   const { canvas, report } = options;
   try {
     const adapter = (await navigator.gpu?.requestAdapter()) ?? null;
-    const renderer = await createRenderer(canvas, options.size, !adapter);
+    // The picture size is chosen for tracing. Without it, a small canvas keeps older devices responsive.
+    const renderer = await createRenderer(canvas, adapter ? options.size : 'fast', !adapter);
     const stage = createStage();
     const { camera, controls } = createView(canvas);
     const preview = createPreview(renderer, stage);
