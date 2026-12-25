@@ -6,10 +6,8 @@ export interface Level {
   description: string;
   /** 1 means direct light only. */
   maxBounces: number;
-  /** Samples per pixel at which the image counts as finished. */
+  /** Samples per pixel before the remaining noise is removed. */
   maxSamples: number;
-  /** Lens opening in millimetres. 0 is a pinhole, so everything is in focus. */
-  bokehSize: number;
 }
 
 // Starting values, to be tuned with the results in docs/benchmarks.md.
@@ -20,22 +18,19 @@ export const LEVELS: readonly Level[] = [
     description: 'Direct light only. Rock, chrome and glass are flat matte colours.',
     maxBounces: 1,
     maxSamples: 64,
-    bokehSize: 0,
   },
   {
     id: 'realistic',
     name: 'Realistic',
     description: 'Light bounces between objects. Rock gains its texture and chrome reflects the room.',
     maxBounces: 5,
-    maxSamples: 256,
-    bokehSize: 0,
+    maxSamples: 128,
   },
   {
     id: 'physical',
     name: 'Physical',
-    description: 'More bounces. Glass bends and splits light, and the lens blurs what is out of focus.',
+    description: 'More bounces. Glass bends light and splits it into colours.',
     maxBounces: 15,
-    maxSamples: 1024,
-    bokehSize: 80,
+    maxSamples: 256,
   },
 ];

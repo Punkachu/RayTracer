@@ -11,7 +11,7 @@ test('a saved project reopens identically', () => {
   const items: Item[] = [];
   for (const id of SHAPE_IDS) items.push(createItem(id, items));
   items.push(copyItem({ ...items[0], material: 'glass', color: '#123456', lift: 1, turn: 90, size: 0.5 }, items));
-  const project = { ...DEFAULT_PROJECT, items, lamp: { color: '#ff0000', brightness: 0.5 } };
+  const project = { ...DEFAULT_PROJECT, items, lamp: { color: '#ff0000', brightness: 0.5 }, lens: { blur: 0.4, focus: items[1].id } };
   expect(roundTrip(project)).toEqual(project);
   expect(roundTrip(DEFAULT_PROJECT)).toEqual(DEFAULT_PROJECT);
 });
@@ -26,6 +26,12 @@ test('damaged data is dropped, not loaded', () => {
   expect(parseProject({ version: 1, items: [good, ...bad] })).toEqual({ ...DEFAULT_PROJECT, items: [good] });
   const many = Array.from({ length: 100 }, (_, i) => ({ ...good, id: `${i}` }));
   expect(parseProject({ version: 1, items: many })!.items).toHaveLength(MAX_ITEMS);
+});
+
+test('scenes saved before the lens could blur open sharp', () => {
+  const { lens, ...old } = DEFAULT_PROJECT;
+  expect(parseProject(old)!.lens).toEqual({ blur: 0, focus: null });
+  expect(parseProject({ ...old, lens: { blur: 9, focus: 'gone' } })!.lens).toEqual({ blur: 1, focus: null });
 });
 
 test('objects stay inside the room at any size', () => {

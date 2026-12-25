@@ -34,6 +34,8 @@ export interface Project {
   version: 1;
   items: Item[];
   lamp: { color: string; brightness: number };
+  /** `blur` runs from 0 (all sharp) to 1. `focus` is the item that stays sharp; null is the middle of the room. */
+  lens: { blur: number; focus: string | null };
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -104,6 +106,7 @@ export const DEFAULT_PROJECT: Project = {
     { id: 'gem', shape: 'gem', material: 'glass', color: MATERIALS.glass.color, x: 1.1, z: 0.75, lift: 0, turn: 0, size: 1 },
   ],
   lamp: { color: '#fff1dc', brightness: 1 },
+  lens: { blur: 0, focus: null },
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -128,6 +131,7 @@ export function parseProject(value: unknown): Project | null {
     if (item && !items.has(item.id) && items.size < MAX_ITEMS) items.set(item.id, item);
   }
   const lamp = isRecord(value.lamp) ? value.lamp : {};
+  const lens = isRecord(value.lens) ? value.lens : {}; // missing from scenes saved before the lens could blur
   return {
     version: 1,
     items: [...items.values()],
@@ -136,6 +140,10 @@ export function parseProject(value: unknown): Project | null {
       brightness: isNumber(lamp.brightness)
         ? clamp(lamp.brightness, BRIGHTNESS.min, BRIGHTNESS.max)
         : DEFAULT_PROJECT.lamp.brightness,
+    },
+    lens: {
+      blur: isNumber(lens.blur) ? clamp(lens.blur, 0, 1) : 0,
+      focus: typeof lens.focus === 'string' && items.has(lens.focus) ? lens.focus : null,
     },
   };
 }

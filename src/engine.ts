@@ -11,13 +11,17 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PhysicalCamera } from 'three-gpu-pathtracer';
 import { LEVELS, type Level } from './levels';
+import { PICTURE_SIZES, type PictureSize } from './picture';
 import { createPreview } from './preview';
 import type { Project } from './project';
 import { createStage, type Changes, type Stage } from './stage';
+import denoiserModel from './denoiser/rt_hdr_alb_nrm.tza?url';
 
-// Fixed, so timings from different devices can be compared.
-const WIDTH = 1280;
-const HEIGHT = 720;
+// Every picture size has this shape.
+const ASPECT = 16 / 9;
+
+/** Lens opening in millimetres at full blur. */
+const WIDEST_LENS = 100;
 
 // Tracing waits for this pause after the last change: a scroll or a slider has no clear end.
 const SETTLE_MS = 250;
@@ -56,6 +60,9 @@ type Report = (change: Partial<Status>) => void;
 export interface Engine {
   setProject(project: Project): void;
   setLevel(level: Level): void;
+  setSize(size: PictureSize): void;
+  /** The picture as a PNG; null if it changed before it could be read. */
+  capture(): Promise<Blob | null>;
   select(id: string | null): void;
 }
 
@@ -64,28 +71,29 @@ export interface Options {
   /** Placed around the selected object. */
   marker: HTMLElement;
   project: Project;
+  size: PictureSize;
   report: Report;
   onSelect(id: string | null): void;
   /** `drag` numbers the drag, so all its steps can be undone together. */
   onDrag(id: string, x: number, z: number, drag: number): void;
 }
 
-async function createRenderer(canvas: HTMLCanvasElement, forceWebGL: boolean) {
+async function createRenderer(canvas: HTMLCanvasElement, size: PictureSize, forceWebGL: boolean) {
   const renderer = new WebGPURenderer({
     canvas,
-    antialias: forceWebGL,
+    antialias: true,
     forceWebGL,
     // The path tracer reads GPU timings to keep each frame short.
     trackTimestamp: !forceWebGL,
   });
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.setSize(WIDTH, HEIGHT, false);
+  renderer.setSize(PICTURE_SIZES[size].width, PICTURE_SIZES[size].height, false);
   await renderer.init();
   return renderer;
 }
 
 function createView(canvas: HTMLCanvasElement) {
-  const camera = new PhysicalCamera(40, WIDTH / HEIGHT, 0.1, 50);
+  const camera = new PhysicalCamera(40, ASPECT, 0.1, 50);
   camera.position.set(0, 1.9, 7.2);
   const controls = new OrbitControls(camera, canvas);
   controls.target.set(0, 1.4, 0);
@@ -100,10 +108,9 @@ function createView(canvas: HTMLCanvasElement) {
 /** Where the image sits in the canvas, which crops it to fill its box (`object-fit: cover`). */
 function imageBox(canvas: HTMLCanvasElement) {
   const box = canvas.getBoundingClientRect();
-  const scale = Math.max(box.width / WIDTH, box.height / HEIGHT);
+  const width = Math.max(box.width, box.height * ASPECT);
+  const height = width / ASPECT;
   const [x, y] = getComputedStyle(canvas).objectPosition.split(' ').map((part) => parseFloat(part) / 100);
-  const width = WIDTH * scale;
-  const height = HEIGHT * scale;
   return { box, width, height, left: (box.width - width) * x, top: (box.height - height) * y };
 }
 
@@ -204,9 +211,17 @@ async function createTracer(
   adapter: GPUAdapter,
   stage: Stage,
   camera: PhysicalCamera,
+  lens: () => Project['lens'],
 ) {
-  const { WebGPUPathTracer } = await import('three-gpu-pathtracer/webgpu');
+  const { OIDNDenoiser, WebGPUPathTracer } = await import('three-gpu-pathtracer/webgpu');
   const pathTracer = new WebGPUPathTracer(renderer);
+  const denoiser = new OIDNDenoiser({
+    // Downloaded with its model when the first picture is ready for it.
+    initUNetFromURL: async (...args: Parameters<typeof import('oidn-webgpu').initUNetFromURL>) =>
+      (await import('oidn-webgpu')).initUNetFromURL(...args),
+    auxWeightsUrl: denoiserModel,
+  });
+  pathTracer.setDenoiser(denoiser);
   const { vendor, architecture, description } = adapter.info;
   report({ gpu: description || [vendor, architecture].filter(Boolean).join(' ') || 'Unknown' });
 
@@ -238,9 +253,20 @@ async function createTracer(
     report({ stage: 'finished', samples: pathTracer.maxSamples, finishedMs: performance.now() - startedAt });
   });
 
+  denoiser.addEventListener('error', ({ error }) => {
+    console.error(error);
+    report({
+      stage: 'finished',
+      finishedMs: performance.now() - startedAt,
+      notice: 'The last grain could not be removed from this picture. Reload the page to try again.',
+    });
+  });
+
   const aim = () => {
     camera.updateMatrixWorld();
-    const focus = stage.centerOf('glass') ?? new Vector3(0, 1, 0);
+    const { blur, focus: id } = lens();
+    camera.bokehSize = blur * WIDEST_LENS;
+    const focus = stage.centerOf((item) => item.id === id) ?? new Vector3(0, 1, 0);
     // The lens needs something in front of it to focus on.
     camera.focusDistance = Math.max(0.5, -focus.applyMatrix4(camera.matrixWorldInverse).z);
   };
@@ -249,7 +275,7 @@ async function createTracer(
     startedAt = performance.now();
     hasFirstImage = false;
     pathTracer.renderToCanvas = false;
-    report({ samples: 0, firstImageMs: null, finishedMs: null, stage: pending.objects ? 'building' : 'rendering' });
+    report({ samples: 0, firstImageMs: null, finishedMs: null, notice: null, stage: pending.objects ? 'building' : 'rendering' });
   };
 
   const build = async () => {
@@ -273,7 +299,6 @@ async function createTracer(
 
   return {
     setLevel(level: Level) {
-      camera.bokehSize = level.bokehSize;
       pathTracer.maxBounces = level.maxBounces;
       pathTracer.maxSamples = level.maxSamples;
     },
@@ -313,7 +338,7 @@ export async function startEngine(options: Options): Promise<Engine | null> {
   const { canvas, report } = options;
   try {
     const adapter = (await navigator.gpu?.requestAdapter()) ?? null;
-    const renderer = await createRenderer(canvas, !adapter);
+    const renderer = await createRenderer(canvas, options.size, !adapter);
     const stage = createStage();
     const { camera, controls } = createView(canvas);
     const preview = createPreview(renderer, stage);
@@ -327,6 +352,7 @@ export async function startEngine(options: Options): Promise<Engine | null> {
     let needsPreview = true;
     let needsReflection = false;
     let settle = 0;
+    let capture: ((picture: Blob | null) => void) | null = null;
 
     const waitForStill = () => {
       clearTimeout(settle);
@@ -344,6 +370,8 @@ export async function startEngine(options: Options): Promise<Engine | null> {
       needsPreview = true;
       if (!moving) {
         moving = true;
+        capture?.(null);
+        capture = null;
         tracer?.pause();
         report({ moving: true, samples: 0, firstImageMs: null, finishedMs: null });
       }
@@ -367,6 +395,9 @@ export async function startEngine(options: Options): Promise<Engine | null> {
         preview.draw(camera);
         pointer.placeMarker();
       } else if (!moving) tracer?.frame();
+      // The canvas can only be read right after it is drawn.
+      if (capture) canvas.toBlob(capture, 'image/png');
+      capture = null;
     });
 
     if (adapter) {
@@ -377,7 +408,7 @@ export async function startEngine(options: Options): Promise<Engine | null> {
         renderer.setAnimationLoop(null);
         report({ mode: 'failed', notice: 'The graphics device stopped responding. Reload the page to try again.' });
       });
-      createTracer(options, renderer, adapter, stage, camera).then(
+      createTracer(options, renderer, adapter, stage, camera, () => project.lens).then(
         (created) => {
           tracer = created;
           tracer.setLevel(level);
@@ -411,6 +442,13 @@ export async function startEngine(options: Options): Promise<Engine | null> {
         tracer?.setLevel(level);
         if (!moving) tracer?.resume();
       },
+      setSize(size) {
+        const { width, height } = PICTURE_SIZES[size];
+        if (canvas.width === width) return;
+        renderer.setSize(width, height, false);
+        move();
+      },
+      capture: () => new Promise((resolve) => (capture = resolve)),
       select: pointer.select,
     };
   } catch (error) {

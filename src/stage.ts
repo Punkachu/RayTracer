@@ -191,10 +191,10 @@ export function createStage() {
     return changes;
   }
 
-  /** The middle of the first object made of the material. */
-  function centerOf(material: MaterialId): Vector3 | null {
+  /** The middle of the first object that matches. */
+  function centerOf(matches: (item: Item) => boolean): Vector3 | null {
     for (const { item } of objects.values()) {
-      if (item.material === material) {
+      if (matches(item)) {
         return new Vector3(item.x, item.lift + (shape(item.shape).height * item.size) / 2, item.z);
       }
     }

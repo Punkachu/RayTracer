@@ -1,12 +1,14 @@
 import { MotionConfig } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
-import { Editor, HistoryButtons, itemNames, removeItem, updateItem } from './components/editor';
+import { BUTTON, Editor, HistoryButtons, itemNames, removeItem, updateItem } from './components/editor';
 import { FlipFadeText } from './components/flip-fade-text';
 import { LineHoverLink } from './components/line-hover-link';
+import { PictureSettings } from './components/picture-settings';
 import { RenderToast } from './components/render-toast';
 import { SpotlightNavbar } from './components/spotlight-navbar';
 import { INITIAL_LEVEL, INITIAL_STATUS, startEngine, type Engine, type Status } from './engine';
 import { LEVELS } from './levels';
+import { download, loadSize, PICTURE_SIZES, saveSize } from './picture';
 import { useProject } from './use-project';
 
 const seconds = (ms: number | null) => (ms === null ? '–' : `${(ms / 1000).toFixed(1)} s`);
@@ -29,6 +31,7 @@ export function App() {
   const [engine, setEngine] = useState<Engine | null>(null);
   const [status, setStatus] = useState(INITIAL_STATUS);
   const [level, setLevel] = useState(INITIAL_LEVEL);
+  const [size, setSize] = useState(loadSize);
   const [selected, setSelected] = useState<string | null>(null);
   const history = useProject();
   const { project, edit, undo, redo } = history;
@@ -38,6 +41,7 @@ export function App() {
       canvas: canvas.current!,
       marker: marker.current!,
       project,
+      size,
       report: (change) => setStatus((current) => ({ ...current, ...change })),
       onSelect: setSelected,
       onDrag: (id, x, z, drag) => edit(updateItem(id, { x, z }), `drag ${drag}`),
@@ -69,6 +73,11 @@ export function App() {
   const showsRays = status.mode !== 'preview' && status.mode !== 'failed';
   const progress = Math.min(1, status.samples / level.maxSamples);
   const finished = status.stage === 'finished' && !status.moving;
+  const savePicture = async () => {
+    const picture = await engine?.capture();
+    const { width, height } = PICTURE_SIZES[size];
+    if (picture) download(picture, `raytracer-${level.id}-${width}x${height}.png`);
+  };
   const facts = [
     ['First image', seconds(status.firstImageMs)],
     ['Finished', seconds(status.finishedMs)],
@@ -136,6 +145,9 @@ export function App() {
                     <FlipFadeText text={level.name} />
                   </p>
                   <p className="mt-2 min-h-[3lh] max-w-[52ch] text-pretty text-muted sm:min-h-[2lh]">{level.description}</p>
+                  <button type="button" className={`${BUTTON} mt-4`} disabled={!finished} onClick={savePicture}>
+                    Download picture
+                  </button>
                 </div>
                 <div className="max-xl:order-first">
                   <SpotlightNavbar
@@ -175,6 +187,18 @@ export function App() {
                 </p>
               </div>
               <Editor {...history} selected={selected} onSelect={setSelected} />
+              {showsRays && (
+                <PictureSettings
+                  {...history}
+                  selected={selected}
+                  size={size}
+                  onSize={(next) => {
+                    setSize(next);
+                    saveSize(next);
+                    engine?.setSize(next);
+                  }}
+                />
+              )}
             </>
           )}
           <p className="border-t border-line px-4 py-5 text-sm text-muted sm:px-6">
